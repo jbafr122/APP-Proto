@@ -12,34 +12,46 @@ struct ProgressHeader: View {
     let subtitle: String // Defines the subheading for each step
     let currentStep: Int // The step we are on (Determines how much of the status bar is filled)
     let totalSteps: Int // Total Steps in the onboarding process (can be deleted and hardcoded later)
-    
+    var titleSize: CGFloat = 32 // Figma uses 32 on most steps and 28 on Create an Account
+    var centered: Bool = false // Figma centers the title only on Create an Account
+
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: centered ? .center : .leading, spacing: 0) {
             Text("Step \(currentStep) of \(totalSteps)")
-                .frame(maxWidth: .infinity, alignment: .trailing)                    .font(.subheadline)
-                .foregroundColor(.primary)
-            
+                .font(.system(size: 14))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHidden(true) // The bar below reads out the same thing
+
             //  The Segmented Progress Bar that changes based on currentStep passed in
-            HStack(spacing: 8) {
-                ForEach(0..<totalSteps, id: \.self) { index in Capsule()
-                    //  If the index is less than the current step, fill it with black. Otherwise, light gray.
-                        .fill(index < currentStep ? Color.black : Color.gray.opacity(0.3))
+            //  Orange for steps reached, light yellow for the rest
+            HStack(spacing: 6) {
+                ForEach(0..<totalSteps, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(index < currentStep ? Theme.accent : Theme.progressTrack)
                         .frame(height: 6)
-                    //  This forces all capsules to share the available width equally
-                        .frame(maxWidth: .infinity)
                 }
             }
+            .padding(.top, 13)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Step \(currentStep) of \(totalSteps)")
+
             // Title for Step
-            Text(title)
-                .frame(maxWidth: .infinity, alignment: .leading)                    .font(.largeTitle)
-            
+            Theme.headingText(title, size: titleSize)
+                .multilineTextAlignment(centered ? .center : .leading)
+                .padding(.top, 15)
+                .accessibilityAddTraits(.isHeader)
+
             // Description or subheading for step
-            Text(subtitle)
-                .font(.title2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 20))
+                    .multilineTextAlignment(centered ? .center : .leading)
+                    .padding(.top, 4)
+            }
         }
-        .padding(.horizontal)
-        .padding(.top, 16)
+        .foregroundStyle(.black)
+        .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+        .padding(.horizontal, Theme.sideMargin)
     }
 }
 

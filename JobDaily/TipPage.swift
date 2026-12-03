@@ -4,54 +4,75 @@
 //
 //  Created by Jeremiah Franklin on 10/20/26.
 //  Displays the daily tip
+//  Figma 257:1007: one big card with a back arrow, the tip, and "Got it". Pushed from Home, so the tab bar stays.
+//  Opening it also turns Home's yellow header back to normal (session.showTipHighlight = false)
 
 import SwiftUI
 
 struct TipPage: View {
-    @Binding var showTip: Bool
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss // Back arrow and "Got it" both go back to Home
+
+    // Today's tip. Home shows the same title on its tip card
+    static let title = "Message one person before you apply"
+    private let message = "A short note to someone at the company can move you out of the pile. Recruiters see hundreds of applications, but a real message from a student or recent grad stands out.\n\nKeep it simple: say who you are, mention the role, and ask one specific question about the team or the work."
+
     var body: some View {
-        VStack (alignment: .center){
+        VStack(alignment: .leading, spacing: 16) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "arrow.left")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.icon)
+            }
+            .accessibilityLabel("Back")
+
             Image(systemName: "lightbulb")
-                .font(.system(size: 60, weight: .bold))
-            Text("Message One Person Before You Apply")
-                .font(.title)
-            Text("A short note to someone at the company can move you out of the pile. Recruiters see hundreds of applications, but a real message from a student or recent grad stands out. \n\n Keep it simple: say who you are, mention the role, and ask one specific question about the team or the work.")
-                .font(.title3)
-                .padding()
-            Button{
-                showTip = false
-            }
-            label: {
-                Text("Go Home")
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
+                .font(.system(size: 30))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 64, height: 64)
+                .background(Theme.neutralChip, in: Circle())
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+
+            Text(Self.title)
+                .font(.system(size: 24, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .font(.system(size: 15))
+
+            Button {
+                dismiss()
+            } label: {
+                Text("Got it")
+                    .font(.system(size: 16))
                     .foregroundStyle(.black)
-                    .font(.title2)
-                    .overlay (
-                        RoundedRectangle(cornerRadius: 20)
-                            .inset(by: 0.5)
-                            .stroke(Color(red: 1, green: 1, blue: 1), lineWidth: 2)
-                    )
+                    .frame(width: 156, height: 36)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border, lineWidth: 1)) // Was white on light gray, which was nearly invisible
             }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
         }
-        //.frame(maxWidth: .infinity, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .padding()
-        //.padding(16)
-        //.frame(width: 370, height: 102)
-//        .background(.white)
-        .background(Color.gray.opacity(0.3))
-        .cornerRadius(20)
-        .overlay (
-            RoundedRectangle(cornerRadius: 20)
-                .inset(by: 0.5)
-                .stroke(Color(red: 0.85, green: 0.85, blue: 0.85), lineWidth: 1)
-        )
-        .padding(.horizontal, 20)
-        //.frame(maxHeight: .infinity, alignment: .top)
+        .foregroundStyle(.black)
+        .padding(20)
+        .cardStyle()
+        .padding(.horizontal, Theme.sideMargin)
+        .frame(maxHeight: .infinity)
+        .background(Theme.background.ignoresSafeArea())
+        .navigationBarBackButtonHidden() // The card has its own back arrow, as in Figma
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            // The user has seen today's tip, so Home goes back to its normal header
+            session.showTipHighlight = false
+        }
     }
 }
 
-//#Preview {
-//    TipPage()
-//}
+#Preview {
+    NavigationStack {
+        TipPage()
+    }
+    .environment(AppSession.preview(completedOnboarding: true))
+}

@@ -7,120 +7,91 @@
 
 import SwiftUI
 // Loaded job postings. Allows the user to save them and apply
-// TODO: Create a separate Job struct file for final version
-
-struct Job: Identifiable {
-    let id = UUID()
-    let jobTitle: String
-    let company: String
-    let location: String
-    let postDate: String
-    var saved: Bool
-    var status: JobStatus = .notapp
-}
+// The Job struct now lives in Job.swift (shared with the Tracker), as the old TODO here asked.
+// Figma 255:658: search, "Based on your preferences" with Edit, the user's preferences as grey tags, then job cards
 
 struct JobsPage: View {
+    let profile: UserProfile // Preferences for the tags, and the Tracker for bookmarks
     // For the navigation to edit page
     @State private var showEdit = false
-    
+
     @State var searchText: String = ""
-    @State var preferredRoles = [
-        Job(jobTitle: "UI/UX Designer",
-            company: "Meta",
-            location: "Austin, TX",
-            postDate: "Today",
-            saved: false),
-        Job(jobTitle: "SWE Intern",
-            company: "Google",
-            location: "Austin, TX",
-            postDate: "Today",
-            saved: false),
-        Job(jobTitle: "Marketing Intern",
-            company: "TikTok",
-            location: "Austin, TX",
-            postDate: "Today",
-            saved: false),
-        Job(jobTitle: "SWE I",
-            company: "Amazon",
-            location: "Austin, TX",
-            postDate: "Today",
-            saved: false),
-        Job(jobTitle: "Product Manager",
-            company: "Citi",
-            location: "Austin, TX",
-            postDate: "Today",
-            saved: false)
-    ]
-    
+
     // Dynamically filter jobs by title or company name based on search text
     var filteredJobs: [Job] {
-        if searchText.isEmpty {
-            return preferredRoles
+        // Jobs the user already applied to are left out (see UserProfile.openPostings)
+        if searchText.isBlank {
+            return profile.openPostings
         } else {
-            return preferredRoles.filter { job in
-                job.jobTitle.localizedCaseInsensitiveContains(searchText) ||
-                job.company.localizedCaseInsensitiveContains(searchText)
+            let query = searchText.trimmingCharacters(in: .whitespaces)
+            return profile.openPostings.filter { job in
+                job.jobTitle.localizedCaseInsensitiveContains(query) ||
+                job.company.localizedCaseInsensitiveContains(query)
             }
         }
     }
-    
-    // Safely binds filtered items back to the source preferredRoles state
-    private func binding(for job: Job) -> Binding<Job> {
-        guard let index = preferredRoles.firstIndex(where: { $0.id == job.id }) else {
-            fatalError("Job not found in preferred roles list")
-        }
-        return $preferredRoles[index]
+
+    // What the user picked on step 4 (or Edit), shown as tags: job titles, then work types, then locations
+    private var preferenceTags: [String] {
+        let preferences = profile.preferences
+        let workTypes = WorkType.allCases.filter { preferences.workTypes.contains($0) }.map { $0.rawValue }
+        var seen = Set<String>()
+        // Drops repeats (e.g. "Remote" as both a title and a location), since each tag needs a unique name
+        return (preferences.jobTitles + workTypes + preferences.locations).filter { seen.insert($0).inserted }
     }
-    
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
-                Text("Jobs")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .font(.largeTitle)
-                    .bold()
-                
-                // Search Bar
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                    TextField("Search roles or companies", text: $searchText)
-                }
-                .autocorrectionDisabled()
-                .padding()
-                .background(Color(.systemGray6))
-                .cornerRadius(30)
-                .padding(.horizontal)
-                
-                HStack {
-                    Text("Based on your preferences")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    
-                    Button {
-                        showEdit = true
-                    } label: {
-                        Text("Edit")
-                            .bold()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Jobs")
+                        .font(.system(size: 24, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+
+                    // Search Bar
+                    PillSearchField(placeholder: "Search roles or companies", text: $searchText, onSubmit: {})
+                        .autocorrectionDisabled()
+
+                    HStack {
+                        Text("Based on your preferences")
+                            .font(.system(size: 16))
+                        Spacer()
+                        Button {
+                            showEdit = true
+                        } label: {
+                            Text("Edit")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Theme.primary)
+                        }
                     }
-                    .padding(.horizontal)
-                    .foregroundStyle(.black)
-                }
-                
-                List {
-                    ForEach(filteredJobs) { item in
-                        let jobBinding = binding(for: item)
-                        
-                        JobRowView(job: jobBinding)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .padding(.top, 8)
+
+                    if !preferenceTags.isEmpty {
+                        FlowLayout {
+                            ForEach(preferenceTags, id: \.self) { tag in
+                                InfoTag(title: tag)
+                            }
+                        }
+                    }
+
+                    if filteredJobs.isEmpty {
+                        Text(searchText.isBlank ? "You've applied to every job here. Check the Tracker." : "No jobs match \"\(searchText)\".")
+                            .font(.system(size: 16))
+                            .foregroundStyle(Theme.mutedText)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 24)
+                    }
+                    ForEach(filteredJobs) { job in
+                        JobCard(job: job, profile: profile)
                     }
                 }
-                .scrollContentBackground(.hidden)
+                .foregroundStyle(.black)
+                .padding(.horizontal, Theme.sideMargin)
+                .padding(.vertical, 8)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
         }
         .fullScreenCover(isPresented: $showEdit) {
             PreferenceEdit(showingEditPage: $showEdit)
@@ -128,81 +99,7 @@ struct JobsPage: View {
     }
 }
 
-// Represents one job entry with Bookmark and Apply actions
-struct JobRowView: View {
-    @Binding var job: Job
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "circle")
-                .font(.title2)
-                .padding(.top, 2)
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(job.jobTitle)
-                    .font(.headline)
-                    .lineLimit(1)
-                
-                Text("\(job.company) · \(job.location)")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                
-                Text("Posted \(job.postDate)")
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundColor(.black)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.white)
-                    .clipShape(Capsule())
-                    .padding(.top, 2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            
-            // Action Buttons Column
-            VStack(spacing: 8) {
-                // Bookmark / Save Button
-                Button {
-                    job.saved.toggle()
-                } label: {
-                    Image(systemName: job.saved ? "bookmark.fill" : "bookmark")
-                        .font(.title2)
-                        .foregroundStyle(.black)
-                }
-                .buttonStyle(.plain)
-
-                // Apply Button
-                Button {
-                    // Perform apply action
-                } label: {
-                    Text("Apply")
-                        .font(.headline)
-                        .foregroundColor(.black)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white)
-                        .cornerRadius(20)
-                }
-                .buttonStyle(.plain)
-            }
-            .fixedSize(horizontal: true, vertical: false)
-        }
-        .padding(16)
-        .background(Color.gray.opacity(0.3))
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .inset(by: 0.5)
-                .stroke(Color(red: 0.85, green: 0.85, blue: 0.85), lineWidth: 1)
-        )
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-    }
-}
-
 #Preview {
-    JobsPage()
+    JobsPage(profile: UserProfile(firstName: "John"))
+        .environment(AppSession.preview(completedOnboarding: true)) // Needed by PreferenceEdit
 }
