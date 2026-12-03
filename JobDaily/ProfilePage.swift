@@ -55,7 +55,7 @@ struct ProfilePage: View {
                         Button {
                             showEdit = true
                         } label: {
-                            ProfileRow(title: "Location", systemImage: "mappin.and.ellipse")
+                            ProfileRow(title: "Preferences", systemImage: "mappin.and.ellipse")
                         }
                     }
                     .buttonStyle(.plain)
